@@ -1,0 +1,43 @@
+# tsi-forge — Technical Spec
+
+MCP server + TypeScript library that turns a natural-language mapping description into a valid Traktor `.tsi` controller-mapping file. The LLM host does the reasoning; tsi-forge exposes **deterministic** primitives only. v1 target: **Allen & Heath Xone:K3** + **Traktor Pro 3**.
+
+> Full brief (FR): [.agent/brief.md](.agent/brief.md) — re-read at the start of a session if context is missing.
+> Phase 1 format audit: [.agent/audit-phase1.md](.agent/audit-phase1.md).
+
+## Core principle
+The MCP server **never calls an LLM**. It exposes deterministic tools (encode / decode / catalog / validate); all reasoning happens in the user's LLM host → $0 runtime cost, BYOK by design. **No** LLM SDK dependency (`@anthropic-ai/sdk`, `openai`, …) is allowed.
+
+## Architecture (monorepo, npm-published, MIT)
+- **`@tsi-forge/core`** — pure TS lib
+  - `encode(json) → Buffer` — typed JSON → XML wrapper + base64 + big-endian binary
+  - `decode(buffer) → json`
+  - `catalogs/` — TraktorControlId tables + controller layouts
+  - `schemas/` — zod schemas + types for `MappingJSON`
+- **`@tsi-forge/mcp-server`** — consumes core, exposes MCP tools:
+  `generate_mapping_template`, `encode_mapping`, `decode_tsi`, `list_traktor_actions`, `list_controller_layout`, `validate_mapping`
+
+## Scope v1
+Xone:K3 only · Traktor Pro 3 only · npm + official MCP registry · no CLI · no web app. (Traktor Plus / Traktor 4 + more controllers = v2 — binary format changes.)
+
+## Tech stack
+TypeScript NodeNext ESM strict · **Bun** (scripts / tooling / tests) · `@modelcontextprotocol/sdk` · `bun test` · `zod` for runtime `MappingJSON` validation.
+
+## Critical tests
+- **Round-trip**: `decode(encode(x)) === x` for 100% of reference `.tsi` files.
+- **cmdr parity**: same mapping exported from `cmdr` and from `@tsi-forge/core` → bit-equivalent blobs (modulo frame order if needed).
+
+## Conventions
+- Code, identifiers, comments, README: **English**. Plans & internal notes: **French**.
+- **Never commit without explicit request. Never sign commits** (no `-S`, no `Co-Authored-By`).
+- Prefer editing existing files over creating new ones. No unrequested docs / README.
+
+## Status
+Phase 0 (naming + scaffold) ✅ · Phase 1 audit ✅ (format cracked → [.agent/format-spec.md](.agent/format-spec.md)) · **Week 1 binary layer ✅** — generic frame codec round-trips **byte-exact** on real K2 fixtures, strict `tsc` clean. Next: **Week 2** — `MappingJSON` zod schema + K3 catalog + semantic typing of `CMAD`/`DCBM`.
+
+> Stack confirmed TypeScript over Rust (MCP ecosystem + `npx` distribution). **Bun = dev/test/build only; runtime code stays Node-compatible** so `npx @tsi-forge/mcp-server` runs on a plain Node install.
+
+## Dev commands
+- `bun install` — install workspace deps
+- `bun test` — run all tests (binary round-trip on `.tsi` fixtures)
+- `bun run typecheck` — strict `tsc --noEmit` on `@tsi-forge/core`

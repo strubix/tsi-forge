@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+
+# Real .tsi fixtures are not redistributed (may be third-party mappings).
+packages/core/test/fixtures/*.tsi
