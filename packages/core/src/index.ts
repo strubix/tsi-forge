@@ -1,3 +1,10 @@
 export * from "./binary/primitives.js";
+export * from "./binary/reader.js";
+export * from "./binary/writer.js";
 export * from "./frames/frame.js";
+export * from "./frames/mapping.js";
+export * from "./frames/mapping-settings.js";
+export * from "./frames/midi-binding.js";
+export * from "./frames/midi-definition.js";
 export * from "./container/tsi-xml.js";
+export * as enums from "./enums.js";

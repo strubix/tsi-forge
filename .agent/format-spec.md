@@ -43,49 +43,49 @@ DIOM                              root, sequence
 ```
 Counts in this file: `DCDT`=8224 (4112+4112), `CMAI`=`CMAD`=263, `DCBM`=264 (1 list header + 263), `CMAS`=`DDCI`=`DDCO`=1.
 
-## DCDT — a MIDI control definition (one per possible Ch×Type×Value)
-`wstr(name e.g. "Ch01.CC.000")` + `u32(=7)` + `wstr("")` + `float32(=127.0)` + `u32(=1)` + `u32(=0xFFFFFFFF / -1)`
-→ the 4112-entry tables enumerate the full MIDI space the controller can address (CC / Note / channels). Semantics of the trailing ints: TBD.
+> **Verified layouts below are ported from cmdr `Format/*.cs` and confirmed byte-exact by `packages/core/test/semantic.test.ts` against 263 real mappings + MIDI definitions.** Implemented in `packages/core/src/frames/`, enums in `src/enums.ts`.
 
-## CMAI — wraps one mapping
-`u32 a` + `u32 b` + `u32 c` + `CMAD` frame. Observed: `a` looks like an incrementing index (0,1,…); `b`=0; `c` varies (102, 119…). Exact semantics TBD.
+## DCDT — MidiDefinition (`MidiDefinition.cs`) ✅
+`wstr midiNote` ("Ch01.CC.000") + `int32 midiControlType` + `float32 minValue` + `float32 maxValue` + `int32 encoderMode` + `int32 controlId` (-1 for non-NI devices).
+`midiControlType` (MidiControlType): Button=1, FaderOrKnob=2, PushEncoder=4, Encoder=5, GenericIn=7, Out=8, Jog=16. The in/out tables (4112 each) enumerate the controller's full MIDI space.
 
-## CMAD — the mapping record (THE core of MappingJSON)
-**Fixed 116 bytes = 29 × 4-byte fields**, big-endian, for `Generic MIDI`. Observed values from the first two mappings (`#1`, `#2`):
+## CMAI — Mapping (`Mapping.cs`) ✅
+`int32 midiNoteBindingId` (→ DCBM; -1 = none) + `int32 type` (MappingType: In=0, Out=1) + `int32 traktorControlId` (the mapped action) + `CMAD` frame. 144 bytes total (8 header + 12 + 124-byte CMAD). NOTE: cmdr rewrites Out+Button→LED/Output on read; we keep raw values for byte-exactness.
 
-| # | off | #1 | #2 | likely meaning (TBD) |
-|---|----|----|----|----|
-| 0 | 0 | 3 | 3 | type/kind enum (constant here) |
-| 1 | 4 | 1 | 0 | |
-| 2 | 8 | 3 | 1 | |
-| 3–6 | 12–24 | 0 | 0 | |
-| 7 | 28 | f32 5.0 | f32 5.0 | constant |
-| 8–9 | 32–36 | 0 | 0 | |
-| 10 | 40 | 2 | 1 | interaction mode? |
-| 11 | 44 | f32 1.0 | 0 | |
-| 12–18 | 48–72 | 0 | 0 | |
-| 19 | 76 | 2 | 1 | |
-| 20 | 80 | 0 | 0 | |
-| 21 | 84 | 2 | 1 | |
-| 22 | 88 | f32 1.0 | 0 | rotary/range factor? |
-| 23–24 | 92–96… | 0 | 0 | |
-| 25 | 96 | 127 | 127 | **value range max (MIDI 0x7F)** |
-| 26 | 100 | 0 | 0 | |
-| 27 | 104 | 1 | 0 | |
-| 28 | 108 | 2 | 1 | |
-| 29 | 112 | f32 0.0625 | 1 | resolution/sensitivity? |
+## CMAD — MappingSettings (`MappingSettings.cs`) ✅
+Fixed-order BE struct; the tail's presence is gated by `deviceType`. Our K2 mappings use `deviceType=3` (Proprietary_Controller) → 116-byte body (no `useFactoryMap`).
 
-(30 slots listed because some 4-byte groups split; total payload = 116 bytes.) Strategy: **round-trip all 29 fields verbatim** (typed struct); assign semantic names progressively via *differential exports* (change one Traktor UI parameter → re-export → diff the changed field).
+| field | type | notes |
+|---|---|---|
+| deviceType | int32 | 1=Synth, 2=Audio, 3=Controller, 4=GenericMidi |
+| controlType | int32 | Button=0, FaderOrKnob=1, Encoder=2, LED=65535 |
+| interactionMode | int32 | Trigger=0, Toggle=1, Hold=2, Direct=3, Relative=4, Inc=5, Dec=6, Reset=7, Output=8 |
+| target | int32 | MappingTargetDeck: DeviceTarget=-1, A=0…D=3, remix slots 4–15 |
+| autoRepeat, invert, softTakeover | bool (int32) | |
+| rotarySensitivity, rotaryAcceleration | float32 | |
+| hasValueUI | bool | |
+| valueUIType | int32 | ComboBox=1, Slider=2 |
+| setValueTo | byte[4] | opaque (command-dependent) |
+| comment | wstr | |
+| conditionOne / conditionTwo | `{id:int32, target:int32, value:byte[4]}` | the two modifiers |
+| ledMin/MaxControllerRangeUIType + ledMin/MaxControllerRange[4] | int32 + byte[4] | |
+| ledMinMidiRange, ledMaxMidiRange | int32 | e.g. 0 / 127 |
+| *tail if deviceType≠Synth:* ledInvert, ledBlend | bool | |
+| *tail if also ≠Audio:* unknownValueUIType, resolution | int32 | resolution: Default=0x3D800000, Fine=0x3C800000, Min=0x3B800000, Coarse=0x3E, Switch=0x3F, None=1 |
+| *tail if GenericMidi:* useFactoryMap | bool | (absent for our Controller files) |
 
-## DCBM — binding (mapping ↔ MIDI control)
-List of 263 elements linking each `CMAI` to a `DCDT` (the MIDI control it listens/sends to). Internal layout: **TBD** — dump + decode when building the readable JSON layer (S2). Not needed for the S1 round-trip (treated as an opaque round-trippable frame).
+> The two `*ControllerRangeUIType` ints are stored and re-emitted **verbatim** (cmdr recomputes them on write — we don't, to stay byte-exact).
 
-## Implications for the TS library
-1. **One module per frame** (mirror cmdr's `Format/*.cs`); explicit BE `Reader`/`Writer` helpers (incl. UTF-16BE wstring).
-2. **No whole-buffer reverse** — drop that complexity.
-3. `CMAD` = a typed 29-field record; unknown fields kept and re-emitted exactly.
-4. **S1 correctness signal:** `decode(blob) → encode → byte-identical to input` on this K2 file. That alone proves the binary layer.
+## DCBM — MidiNoteBinding (`MidiNoteBinding.cs`) ✅
+`int32 bindingId` (= `CMAI.midiNoteBindingId`) + `wstr midiNote` ("Ch01.CC.000"). This is the physical-control assignment. The `DDCB` container holds `CMAS` (the mappings list) + the DCBM list.
 
-## Remaining reverse-engineering (do in S2, by differential export)
-- Semantic meaning of `CMAD` fields, `CMAI` 3 leading ints, `DCDT` trailing ints, `DCBM` internals.
-- How a mapping points at its MIDI control + Traktor action (TraktorControlId) — likely via `DCBM` + a control-id field inside `CMAD`.
+## Mapping model → basis for MappingJSON
+A mapping = **action** (`CMAI.traktorControlId`) ↔ **MIDI control** (`DCBM.midiNote`, linked by `midiNoteBindingId`) + **behaviour** (`CMAD`). `MappingJSON` will surface these three at a human/LLM level; opaque 4-byte fields round-trip as-is.
+
+## Status
+Generic blob codec (`frame.ts`) + typed codecs for `CMAI`/`CMAD`/`DCBM`/`DCDT` — all **byte-exact**, no whole-buffer reversal. Strict `tsc` clean.
+
+## Remaining RE (refine via differential exports)
+- Exact meaning of individual `condition` / `setValueTo` / LED-range opaque bytes per command.
+- The **TraktorControlId → action name** catalog (for `list_traktor_actions`).
+- `encoderMode` enum values; `unknownValueUIType` purpose.
