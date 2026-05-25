@@ -33,7 +33,7 @@ TypeScript NodeNext ESM strict · **Bun** (scripts / tooling / tests) · `@model
 - Prefer editing existing files over creating new ones. No unrequested docs / README.
 
 ## Status
-Phase 0 (naming + scaffold) ✅ · Phase 1 audit ✅ (format cracked → [.agent/format-spec.md](.agent/format-spec.md)) · **Week 1 binary layer ✅** — generic frame codec round-trips **byte-exact** on real K2 fixtures, strict `tsc` clean. Next: **Week 2** — `MappingJSON` zod schema + K3 catalog + semantic typing of `CMAD`/`DCBM`.
+Phase 0 ✅ · Phase 1 audit ✅ ([.agent/format-spec.md](.agent/format-spec.md)) · **Week 1** (binary layer) ✅ · **Week 2** ✅ — full typed document tree (`frames/document.ts`) round-trips **byte-exact**; typed `CMAI/CMAD/DCBM/DCDT` codecs; `MappingJSON` zod schema + bidirectional projection (`mapping/mapping-json.ts`). 27 tests, strict `tsc` clean. Next: **Week 3** (MCP server) + the **TraktorControlId → action-name catalog** (feeds `list_traktor_actions`; currently `action` is a raw id).
 
 > Stack confirmed TypeScript over Rust (MCP ecosystem + `npx` distribution). **Bun = dev/test/build only; runtime code stays Node-compatible** so `npx @tsi-forge/mcp-server` runs on a plain Node install.
 

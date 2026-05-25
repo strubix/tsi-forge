@@ -6,5 +6,7 @@ export * from "./frames/mapping.js";
 export * from "./frames/mapping-settings.js";
 export * from "./frames/midi-binding.js";
 export * from "./frames/midi-definition.js";
+export * from "./frames/document.js";
 export * from "./container/tsi-xml.js";
+export * from "./mapping/mapping-json.js";
 export * as enums from "./enums.js";
