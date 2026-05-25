@@ -85,7 +85,15 @@ A mapping = **action** (`CMAI.traktorControlId`) ↔ **MIDI control** (`DCBM.mid
 ## Status
 Generic blob codec (`frame.ts`) + typed codecs for `CMAI`/`CMAD`/`DCBM`/`DCDT` — all **byte-exact**, no whole-buffer reversal. Strict `tsc` clean.
 
+## Controller layout (K3)
+The **Xone:K3 Factory Map is byte-identical to the Xone:K2** (confirmed by the official A&H
+guide), so our K2 fixtures are valid K3 layout material. Default global channel = **15**;
+binding strings are `Ch15.CC.nnn` / `Ch15.Note.<pitch>` (C4=60 convention, 1:1 with Traktor).
+Full per-layer default map + control types/modes → [k3-layout.md](k3-layout.md) (charts in
+[k3-midi-charts/](k3-midi-charts/)).
+
 ## Remaining RE (refine via differential exports)
 - Exact meaning of individual `condition` / `setValueTo` / LED-range opaque bytes per command.
 - The **TraktorControlId → action name** catalog (for `list_traktor_actions`).
 - `encoderMode` enum values; `unknownValueUIType` purpose.
+- Per-layer encoder/pot CC numbers (L2/L3) — ground against a K3 Factory-Map `.tsi` export.

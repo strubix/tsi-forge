@@ -1,0 +1,33 @@
+/**
+ * Catalog registry — controller layouts and the Traktor action table, with the
+ * lookup helpers the MCP tools (`list_controller_layout`, `list_traktor_actions`)
+ * build on.
+ */
+
+import type { ControllerLayout, TraktorAction } from "./types.js";
+import { xoneK3 } from "./xone-k3.js";
+import { traktorActions } from "./traktor-actions.js";
+
+export * from "./types.js";
+export { xoneK3 } from "./xone-k3.js";
+export { traktorActions } from "./traktor-actions.js";
+
+/** All controller layouts, keyed by catalog id. */
+export const controllerLayouts: Record<string, ControllerLayout> = {
+  [xoneK3.id]: xoneK3,
+};
+
+/** Look up a controller layout by id (e.g. `xone-k3`). */
+export function getControllerLayout(id: string): ControllerLayout | undefined {
+  return controllerLayouts[id];
+}
+
+/** Ids of every known controller layout. */
+export function listControllerIds(): string[] {
+  return Object.keys(controllerLayouts);
+}
+
+/** Find a single Traktor action by its `traktorControlId`. */
+export function getTraktorAction(id: number): TraktorAction | undefined {
+  return traktorActions.find((a) => a.id === id);
+}

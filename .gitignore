@@ -5,3 +5,8 @@ dist/
 
 # Real .tsi fixtures are not redistributed (may be third-party mappings).
 packages/core/test/fixtures/*.tsi
+
+# Third-party reference material — kept locally for RE, not redistributed.
+# (A&H copyrighted manuals + their rasterised charts / extracted text.)
+*.pdf
+.agent/k3-midi-charts/

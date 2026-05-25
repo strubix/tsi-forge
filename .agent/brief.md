@@ -76,7 +76,7 @@ Vitrine **"AI engineer"** : démontrer maîtrise du protocole MCP, design de too
 ## Plan d'attaque — Phase 1 Audit (1-2 jours, NE PAS CODER)
 
 1. Lire les 3 ressources externes (cmdr en priorité) → cartographier l'encodeur binaire. _(audit en cours → voir [.agent/audit-phase1.md](audit-phase1.md))_
-2. Obtenir un export `.tsi` réel (mapping K3 vide ou existant) pour disséquer un cas concret. **← bloquant, fourni par Lucas.**
+2. Obtenir un export `.tsi` réel (mapping K3 vide ou existant) pour disséquer un cas concret. **← bloquant, fourni par Lucas.** _(résolu : fixtures K2 disséquées byte-exact ; doc officielle A&H confirme **K3 Factory Map ≡ K2** → [k3-layout.md](k3-layout.md). Reste optionnel : un export Factory-Map K3 pour grounder les CC L2/L3.)_
 3. Proposer : structure du repo (mono-package vs monorepo), schéma TS initial de `MappingJSON`, plan semaine par semaine sur 4 semaines.
 4. Créer `CLAUDE.md` à la racine. _(fait)_
 5. **Attendre validation explicite** du plan avant tout `tsc --init` ou code applicatif.
