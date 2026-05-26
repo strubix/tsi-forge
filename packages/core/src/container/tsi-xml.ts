@@ -49,3 +49,20 @@ export function decodeEntryBlob(value: string): Buffer {
 export function encodeEntryBlob(blob: Buffer): string {
   return blob.toString("base64");
 }
+
+/**
+ * Replace the `Value` attribute of the `<Entry>` named `name`, leaving every
+ * other byte of the document untouched. Used by the encode path to splice a
+ * freshly-encoded device blob back into a template `.tsi` without re-serialising
+ * the whole container. Throws if the named entry is absent.
+ */
+export function setEntryValue(xml: string, name: string, value: string): string {
+  let replaced = false;
+  const out = xml.replace(ENTRY_TAG, (whole, body: string) => {
+    if (attr(body, "Name") !== name) return whole;
+    replaced = true;
+    return whole.replace(/(\bValue=")[^"]*(")/, `$1${value.replace(/\$/g, "$$$$")}$2`);
+  });
+  if (!replaced) throw new Error(`no <Entry> named "${name}"`);
+  return out;
+}

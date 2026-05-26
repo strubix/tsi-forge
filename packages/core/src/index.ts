@@ -9,5 +9,8 @@ export * from "./frames/midi-definition.js";
 export * from "./frames/document.js";
 export * from "./container/tsi-xml.js";
 export * from "./mapping/mapping-json.js";
+export * from "./mapping/encode.js";
+export * from "./mapping/template.js";
+export * from "./mapping/validate.js";
 export * from "./catalogs/index.js";
 export * as enums from "./enums.js";
