@@ -40,4 +40,5 @@ Phase 0 ✅ · Phase 1 audit ✅ ([.agent/format-spec.md](.agent/format-spec.md)
 ## Dev commands
 - `bun install` — install workspace deps
 - `bun test` — run all tests (binary round-trip on `.tsi` fixtures)
-- `bun run typecheck` — strict `tsc --noEmit` on `@tsi-forge/core`
+- `bun run typecheck` — strict `tsc --noEmit` on both packages
+- `bun run build` — emit `dist/` (JS + `.d.ts`) for npm/npx; core first, then mcp-server. Runtime is plain-Node (`node packages/mcp-server/dist/server.js` works without Bun).

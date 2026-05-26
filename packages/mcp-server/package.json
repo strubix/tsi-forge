@@ -5,10 +5,16 @@
   "type": "module",
   "license": "MIT",
   "bin": {
-    "tsi-forge-mcp": "./src/server.ts"
+    "tsi-forge-mcp": "./dist/server.js"
   },
-  "main": "./src/server.ts",
-  "files": ["src"],
+  "main": "./dist/server.js",
+  "types": "./dist/server.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "prepublishOnly": "npm run clean && npm run build"
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@tsi-forge/core": "workspace:*",

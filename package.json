@@ -5,7 +5,9 @@
   "workspaces": ["packages/*"],
   "scripts": {
     "test": "bun test",
-    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/mcp-server/tsconfig.json --noEmit"
+    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/mcp-server/tsconfig.json --noEmit",
+    "build": "bun run --filter '@tsi-forge/core' build && bun run --filter '@tsi-forge/mcp-server' build",
+    "clean": "bun run --filter '*' clean"
   },
   "devDependencies": {
     "@types/bun": "latest",
