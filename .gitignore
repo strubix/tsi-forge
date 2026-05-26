@@ -3,6 +3,10 @@ dist/
 *.tsbuildinfo
 .DS_Store
 
+# IDE — local & machine-specific, regenerated on open.
+.idea/
+*.iml
+
 # Real .tsi fixtures are not redistributed (may be third-party mappings).
 packages/core/test/fixtures/*.tsi
 
