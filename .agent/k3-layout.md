@@ -96,12 +96,18 @@ CC16 / CC38 / CC60 · CC17 / CC39 / CC61 · CC18 / CC40 / CC62 · CC19 / CC41 / 
 - Bottom-right enc: PUSH C#0/F0/A0, TURN CC21/CC43/CC69
 - LAYER, SHIFT: user-assignable; SHIFT typically a momentary modifier.
 
-## Open item — byte-perfect grounding
+## Resolved — per-layer CC grounding (2026-05-26)
 
-The per-layer **CC numbers for encoders/pots (L2/L3)** are dense in the rasterised
-charts (⚠ cells). The current K2 fixture is a *user* map (4Decks-4FX), not the full
-factory map, so it only covers a subset. **Cleanest fix:** Lucas loads the K3
-**Factory Map (Slot 1)** in the Controller Editor and exports it as `.tsi`; we decode
-it with `@tsi-forge/core` and emit the catalog table programmatically — same RE
-discipline as the K2 fixtures. Until then, build the catalog from the legible cells
-above and flag ⚠ entries as provisional.
+The L2/L3 CC numbers were read directly off the three SEND charts
+(`send-1/2/3.png`), cell by cell. They follow a **fixed offset** for the
+absolute-CC block (12 pots + 4 faders):
+
+> **layer N CC = layer 1 CC + 22·(N-1)** → L1 `CC4-19`, L2 `CC26-41`, L3 `CC48-63`.
+
+Confirmed on every row (pots 1-4 `CC4-7→26-29→48-51`, … faders `CC16-19→38-41→60-63`).
+Encoders sit outside that block: top `CC0-3→22-25→44-47`, bottom `CC20-21→42-43→68-69`.
+
+This also **fixed a bug**: the top encoders' L2 was wrongly `CC32-35` (colliding with
+pots 7-12) — correct value is `CC22-25`. All `provisional` flags removed from
+`xone-k3.ts`; no CC binding is null any more. A Factory-Map `.tsi` export is therefore
+no longer needed for layout — the charts are the authoritative hardware source.

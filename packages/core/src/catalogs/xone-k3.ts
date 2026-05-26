@@ -2,10 +2,11 @@
  * Allen & Heath Xone:K3 — physical layout + factory default MIDI map.
  *
  * Source: official A&H `Xone:K3 User Guide` + `Xone Controller Editor Help`
- * (the K3 Factory Map is byte-identical to the Xone:K2). Note assignments and
- * layer-1 CCs are read directly from the SEND/RETURN charts and cross-checked
- * against the decoded K2 fixtures. Layer-2/3 CC numbers are chart-only and
- * flagged `provisional` until grounded against a full-surface `.tsi`.
+ * (the K3 Factory Map is byte-identical to the Xone:K2). Every binding — note
+ * assignments and all three CC layers — is read directly from the SEND/RETURN
+ * charts and cross-checked against the decoded K2 fixtures. The absolute-CC
+ * block follows a fixed `layer N = layer 1 + 22·(N-1)` offset, confirmed
+ * cell-by-cell across all three SEND charts.
  *
  * Verified layering rule for switches: `layer N pitch = layer 1 pitch + 3·(N-1)`
  * octaves (e.g. E3 → E6 → E9). Notes are therefore derived, not transcribed.
@@ -41,12 +42,17 @@ function note(pitch: string): string {
   return `Ch${CHANNEL}.Note.${pitch}`;
 }
 
-/** Three CC layers for a continuous control; layers 2-3 are provisional. */
-function ccLayers(l1: number, l2: number | null, l3: number | null): LayerDefault[] {
+/**
+ * Three CC layers for a continuous control. All three are read directly from the
+ * A&H SEND charts: the absolute-CC block (pots+faders) follows a fixed
+ * `layer N = layer 1 + 22·(N-1)` offset (CC4-19 → CC26-41 → CC48-63), confirmed
+ * cell-by-cell across every row.
+ */
+function ccLayers(l1: number, l2: number, l3: number): LayerDefault[] {
   return [
     { layer: 1, type: "cc", binding: cc(l1) },
-    { layer: 2, type: "cc", binding: l2 === null ? null : cc(l2), provisional: true },
-    { layer: 3, type: "cc", binding: l3 === null ? null : cc(l3), provisional: true },
+    { layer: 2, type: "cc", binding: cc(l2) },
+    { layer: 3, type: "cc", binding: cc(l3) },
   ];
 }
 
@@ -65,7 +71,7 @@ const controls: PhysicalControl[] = [];
 // --- 4 top encoders: turn (relative CC) + push (Note) with RGB LED ---
 const topEncPush = ["E3", "F3", "F#3", "G3"];
 const topEncTurnL1 = [0, 1, 2, 3];
-const topEncTurnL2 = [32, 33, 34, 35];
+const topEncTurnL2 = [22, 23, 24, 25];
 const topEncTurnL3 = [44, 45, 46, 47];
 for (let i = 0; i < 4; i++) {
   controls.push({
@@ -85,10 +91,10 @@ for (let i = 0; i < 4; i++) {
 }
 
 // --- 12 potentiometers (absolute CC) + 12 knob-switches (Note), 3 rows × 4 ---
-// L1 CCs 4..15 are confident; L2/L3 read per row from the chart (provisional).
+// All three CC layers read per row from the chart (CC4-15 → CC26-37 → CC48-59).
 const knobRows = [
-  { sw: ["C3", "C#3", "D3", "D#3"], l1: [4, 5, 6, 7], l2: null, l3: null },
-  { sw: ["G#2", "A2", "A#2", "B2"], l1: [8, 9, 10, 11], l2: null, l3: null },
+  { sw: ["C3", "C#3", "D3", "D#3"], l1: [4, 5, 6, 7], l2: [26, 27, 28, 29], l3: [48, 49, 50, 51] },
+  { sw: ["G#2", "A2", "A#2", "B2"], l1: [8, 9, 10, 11], l2: [30, 31, 32, 33], l3: [52, 53, 54, 55] },
   { sw: ["E2", "F2", "F#2", "G2"], l1: [12, 13, 14, 15], l2: [34, 35, 36, 37], l3: [56, 57, 58, 59] },
 ];
 let knobN = 0;
@@ -101,7 +107,7 @@ for (let r = 0; r < knobRows.length; r++) {
       label: `Pot ${knobN}`,
       kind: "knob",
       hasLed: false,
-      layers: ccLayers(row.l1[i]!, row.l2 ? row.l2[i]! : null, row.l3 ? row.l3[i]! : null),
+      layers: ccLayers(row.l1[i]!, row.l2[i]!, row.l3[i]!),
     });
     controls.push({
       id: `knob.${knobN}.switch`,
@@ -194,6 +200,6 @@ export const xoneK3: ControllerLayout = {
   notes: [
     "Factory Map is byte-identical to the Xone:K2; these defaults match the K2.",
     "Switch notes follow the verified rule layer N = layer 1 + 3·(N-1) octaves.",
-    "Layer 2/3 CC numbers (provisional) are chart-only; some are null pending a full-surface .tsi.",
+    "Absolute-CC layers follow layer N = layer 1 + 22·(N-1) (pots+faders), per the A&H SEND charts.",
   ],
 };

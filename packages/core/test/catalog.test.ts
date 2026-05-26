@@ -53,12 +53,26 @@ describe("Xone:K3 layout", () => {
     ]);
   });
 
-  test("layer-1 CCs are confident, layers 2-3 are provisional", () => {
+  test("all three CC layers are chart-grounded (layer N = layer 1 + 22·(N-1))", () => {
     const fader = xoneK3.controls.find((c) => c.id === "fader.1")!;
-    expect(fader.layers[0]).toMatchObject({ layer: 1, binding: "Ch15.CC.016" });
-    expect(fader.layers[0]!.provisional).toBeFalsy();
-    expect(fader.layers[1]!.provisional).toBe(true);
-    expect(fader.layers[2]!.provisional).toBe(true);
+    expect(fader.layers.map((l) => l.binding)).toEqual([
+      "Ch15.CC.016",
+      "Ch15.CC.038",
+      "Ch15.CC.060",
+    ]);
+    // Pot 1 — the previously-null layer-2/3 CCs, now grounded.
+    const pot1 = xoneK3.controls.find((c) => c.id === "knob.1")!;
+    expect(pot1.layers.map((l) => l.binding)).toEqual([
+      "Ch15.CC.004",
+      "Ch15.CC.026",
+      "Ch15.CC.048",
+    ]);
+    // No CC binding is null or provisional anymore.
+    const ccLayers = xoneK3.controls.flatMap((c) => c.layers).filter((l) => l.type === "cc");
+    expect(ccLayers.every((l) => l.binding !== null && !l.provisional)).toBe(true);
+    // The bug fix: top encoder 1 layer-2 is CC22, not the old colliding CC32.
+    const enc = xoneK3.controls.find((c) => c.id === "enc.top.1")!;
+    expect(enc.layers[1]!.binding).toBe("Ch15.CC.022");
   });
 
   test("LAYER and SHIFT are unbound by the factory map", () => {
