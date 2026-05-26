@@ -68,17 +68,21 @@ server.registerTool(
     title: "List Traktor actions",
     description:
       "The catalog of mappable Traktor actions (CMAI.traktorControlId), optionally filtered by " +
-      "category, direction, or a name substring. Action names are reverse-engineered and may be partial.",
+      "category, direction, or a name substring. Names follow Traktor's Controller Manager labels.",
     inputSchema: {
-      category: z.string().optional().describe('e.g. "Transport", "Mixer", "FX"'),
+      category: z
+        .string()
+        .optional()
+        .describe('case-insensitive substring, e.g. "Mixer", "Deck Common", "FX Unit", "Cue"'),
       direction: z.enum(["in", "out", "both"]).optional(),
       query: z.string().optional().describe("case-insensitive substring of the action name"),
     },
   },
   async ({ category, direction, query }) => {
     const q = query?.toLowerCase();
+    const cat = category?.toLowerCase();
     const results = traktorActions.filter((a) => {
-      if (category && a.category !== category) return false;
+      if (cat && !(a.category ?? "").toLowerCase().includes(cat)) return false;
       if (direction && a.direction !== direction) return false;
       if (q && !(a.name ?? "").toLowerCase().includes(q)) return false;
       return true;

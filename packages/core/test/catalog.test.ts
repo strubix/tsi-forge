@@ -69,17 +69,25 @@ describe("Xone:K3 layout", () => {
   });
 });
 
-describe("Traktor action catalog (skeleton)", () => {
-  test("carries the 44 real ids from the K2 fixture", () => {
-    expect(traktorActions).toHaveLength(44);
-    expect(getTraktorAction(100)).toMatchObject({ id: 100, direction: "both" });
+describe("Traktor action catalog", () => {
+  test("covers the full Traktor command set with named, categorised actions", () => {
+    expect(traktorActions.length).toBeGreaterThan(450);
+    expect(getTraktorAction(100)).toMatchObject({
+      id: 100,
+      name: "Play/Pause",
+      category: "Deck Common",
+      direction: "both",
+    });
+    // Output-only LED indicator (IN type is null in the source data).
     expect(getTraktorAction(513)).toMatchObject({ id: 513, direction: "out" });
     expect(getTraktorAction(999999)).toBeUndefined();
   });
 
-  test("ids are unique and names are null until reverse-engineered", () => {
+  test("every action is named, ids are unique, directions are valid", () => {
     const ids = traktorActions.map((a) => a.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(traktorActions.every((a) => a.name === null)).toBe(true);
+    expect(traktorActions.every((a) => a.name && a.name.length > 0)).toBe(true);
+    const dirs = new Set(traktorActions.map((a) => a.direction));
+    for (const d of dirs) expect(["in", "out", "both"]).toContain(d);
   });
 });

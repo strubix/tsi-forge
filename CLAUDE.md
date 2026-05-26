@@ -33,7 +33,7 @@ TypeScript NodeNext ESM strict · **Bun** (scripts / tooling / tests) · `@model
 - Prefer editing existing files over creating new ones. No unrequested docs / README.
 
 ## Status
-Phase 0 ✅ · Phase 1 audit ✅ ([.agent/format-spec.md](.agent/format-spec.md)) · **Week 1** (binary layer) ✅ · **Week 2** ✅ — full typed document tree (`frames/document.ts`) round-trips **byte-exact**; typed `CMAI/CMAD/DCBM/DCDT` codecs; `MappingJSON` zod schema + bidirectional projection (`mapping/mapping-json.ts`). 27 tests, strict `tsc` clean. Next: **Week 3** (MCP server) + the **TraktorControlId → action-name catalog** (feeds `list_traktor_actions`; currently `action` is a raw id).
+Phase 0 ✅ · Phase 1 audit ✅ ([.agent/format-spec.md](.agent/format-spec.md)) · **Week 1** (binary layer) ✅ · **Week 2** ✅ — full typed document tree (`frames/document.ts`) round-trips **byte-exact**; typed `CMAI/CMAD/DCBM/DCDT` codecs; `MappingJSON` zod schema + bidirectional projection (`mapping/mapping-json.ts`). · **Week 3** ✅ — MCP server with all 6 tools (`server.ts`); **Traktor action catalog filled** (`catalogs/traktor-actions.ts`: 491 named/categorised actions, names from Traktor's Controller Manager labels — `TraktorControlId` is no longer a raw id). 46 tests, strict `tsc` clean. Next: **cmdr-parity test** + a **real K3 reference `.tsi`** (current fixtures are K2); identify the 15 fixture ids absent from the catalog (340-346, 350-355, 360, 2189).
 
 > Stack confirmed TypeScript over Rust (MCP ecosystem + `npx` distribution). **Bun = dev/test/build only; runtime code stays Node-compatible** so `npx @tsi-forge/mcp-server` runs on a plain Node install.
 
