@@ -36,7 +36,7 @@ const fail = (message: string): TextResult => ({
   isError: true,
 });
 
-const server = new McpServer({ name: "tsi-forge", version: "0.0.0" });
+const server = new McpServer({ name: "tsi-forge", version: "0.1.0" });
 
 server.registerTool(
   "list_controller_layout",
