@@ -1,10 +1,14 @@
 # tsi-forge
 
+[![@tsi-forge/core](https://img.shields.io/npm/v/@tsi-forge/core.svg?label=%40tsi-forge%2Fcore)](https://www.npmjs.com/package/@tsi-forge/core)
+[![@tsi-forge/mcp-server](https://img.shields.io/npm/v/@tsi-forge/mcp-server.svg?label=%40tsi-forge%2Fmcp-server)](https://www.npmjs.com/package/@tsi-forge/mcp-server)
+[![license](https://img.shields.io/npm/l/@tsi-forge/core.svg)](LICENSE)
+
 **Generate valid Traktor `.tsi` controller mappings from a natural-language description — through MCP, with zero LLM cost at runtime.**
 
 You tell your assistant *"map my Xone:K3 as 4 decks on one layer and 4 FX units on another"*; it drives tsi-forge's deterministic tools to emit a `.tsi` file you import straight into Traktor Pro 3.
 
-> **Status:** pre-release (`v0.1.0`, not yet on npm). The library and MCP server work end to end; publishing + a real-hardware soak are the remaining v1 steps.
+> **Status:** `v0.1.0` — published on npm. The library and MCP server work end to end; a real-hardware soak is the remaining v1 step.
 
 ---
 
@@ -28,7 +32,7 @@ That means:
 
 ## Quick start
 
-Once published, register the server with any MCP host. For **Claude Code**:
+Register the server with any MCP host. For **Claude Code**:
 
 ```bash
 claude mcp add tsi-forge -- npx -y @tsi-forge/mcp-server
@@ -50,7 +54,7 @@ Then just ask:
 
 The assistant calls `list_controller_layout` → `list_traktor_actions` → `generate_mapping_template` → `validate_mapping` → `encode_mapping`, and hands you a file. Import it in Traktor: **Preferences → Controller Manager → Import**.
 
-### Run from source (today, pre-publish)
+### Run from source
 
 ```bash
 bun install && bun run build
