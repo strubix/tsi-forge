@@ -1,6 +1,6 @@
 {
   "name": "@tsi-forge/core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Deterministic encode/decode of Traktor .tsi controller-mapping files.",
   "type": "module",
   "license": "MIT",

@@ -8,7 +8,7 @@
 
 You tell your assistant *"map my Xone:K3 as 4 decks on one layer and 4 FX units on another"*; it drives tsi-forge's deterministic tools to emit a `.tsi` file you import straight into Traktor Pro 3.
 
-> **Status:** `v0.1.0` — published on npm. The library and MCP server work end to end; a real-hardware soak is the remaining v1 step.
+> **Status:** `v0.1.1` — published on npm. The library and MCP server work end to end; a real-hardware soak is the remaining v1 step.
 
 ---
 

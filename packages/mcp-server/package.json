@@ -1,6 +1,6 @@
 {
   "name": "@tsi-forge/mcp-server",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "MCP server exposing deterministic Traktor .tsi mapping tools (Xone:K3, Traktor Pro 3).",
   "type": "module",
   "license": "MIT",
@@ -41,7 +41,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
-    "@tsi-forge/core": "workspace:*",
+    "@tsi-forge/core": "^0.1.1",
     "zod": "^4.4.3"
   }
 }
