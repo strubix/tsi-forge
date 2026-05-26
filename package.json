@@ -5,10 +5,11 @@
   "workspaces": ["packages/*"],
   "scripts": {
     "test": "bun test",
-    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit"
+    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/mcp-server/tsconfig.json --noEmit"
   },
   "devDependencies": {
     "@types/bun": "latest",
+    "@types/node": "^25.9.1",
     "typescript": "^5.6.0"
   }
 }
