@@ -4,6 +4,29 @@
   "description": "Deterministic encode/decode of Traktor .tsi controller-mapping files.",
   "type": "module",
   "license": "MIT",
+  "author": "Lucas Strübi",
+  "homepage": "https://github.com/strubix/tsi-forge/tree/main/packages/core#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/strubix/tsi-forge.git",
+    "directory": "packages/core"
+  },
+  "bugs": "https://github.com/strubix/tsi-forge/issues",
+  "keywords": [
+    "traktor",
+    "tsi",
+    "dj",
+    "midi",
+    "controller-mapping",
+    "xone-k3",
+    "native-instruments"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

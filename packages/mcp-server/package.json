@@ -4,6 +4,30 @@
   "description": "MCP server exposing deterministic Traktor .tsi mapping tools (Xone:K3, Traktor Pro 3).",
   "type": "module",
   "license": "MIT",
+  "author": "Lucas Strübi",
+  "homepage": "https://github.com/strubix/tsi-forge/tree/main/packages/mcp-server#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/strubix/tsi-forge.git",
+    "directory": "packages/mcp-server"
+  },
+  "bugs": "https://github.com/strubix/tsi-forge/issues",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "traktor",
+    "tsi",
+    "dj",
+    "midi",
+    "controller-mapping",
+    "xone-k3"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "bin": {
     "tsi-forge-mcp": "./dist/server.js"
   },
