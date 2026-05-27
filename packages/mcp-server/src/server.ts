@@ -16,10 +16,12 @@ import {
   encodeMappingToTsi,
   generateMappingTemplate,
   getControllerLayout,
+  listActionCategories,
   listControllerIds,
   traktorActions,
   tsiToMappingJson,
   validateMapping,
+  withLedFeedback,
 } from "@tsi-forge/core";
 
 type TextResult = {
@@ -36,7 +38,26 @@ const fail = (message: string): TextResult => ({
   isError: true,
 });
 
-const server = new McpServer({ name: "tsi-forge", version: "0.1.0" });
+const server = new McpServer(
+  { name: "tsi-forge", version: "0.1.0" },
+  {
+    instructions: [
+      "tsi-forge turns a typed MappingJSON into an importable Traktor .tsi for the Allen & Heath",
+      "Xone:K3 (Traktor Pro 3). The server is deterministic and never calls an LLM — the host does the reasoning.",
+      "",
+      "ALWAYS call list_controller_layout first: its `knowledge` field carries the must-know hardware",
+      "behaviour that is otherwise easy to get wrong —",
+      "  • LED colour = the OCTAVE/layer of the note you light (layer 1=red, 2=orange, 3=green), not velocity;",
+      "  • a 3-layer mapping does nothing past layer 1 until the user enables Latching Layers (ALL CONTROLS)",
+      "    on the device — and once enabled, colours are locked to the active layer;",
+      "  • relative encoders may read reversed (set `invert: true`).",
+      "",
+      "Workflow: generate_mapping_template (or hand-author the `in` entries) → add_led_feedback to attach",
+      "LED outputs → validate_mapping → encode_mapping. Find action ids with list_traktor_actions",
+      "(search by name via `query`, e.g. \"hotcue\"; category is a substring like \"FXUnit\").",
+    ].join("\n"),
+  },
+);
 
 server.registerTool(
   "list_controller_layout",
@@ -68,12 +89,16 @@ server.registerTool(
     title: "List Traktor actions",
     description:
       "The catalog of mappable Traktor actions (CMAI.traktorControlId), optionally filtered by " +
-      "category, direction, or a name substring. Names follow Traktor's Controller Manager labels.",
+      "category, direction, or a name substring. Names follow Traktor's Controller Manager labels. " +
+      'Category is a case-insensitive substring of the menu path, e.g. "Deck Common", "Mixer", ' +
+      '"Mixer > EQ", "FXUnit", "Track Deck > Cue" (note: it is "FXUnit", not "FX Unit"; there is no ' +
+      '"Transport" — transport lives under "Deck Common"). On no match the response lists the valid ' +
+      "categories — or search by name with `query` (e.g. \"play\", \"hotcue\", \"dry\").",
     inputSchema: {
       category: z
         .string()
         .optional()
-        .describe('case-insensitive substring, e.g. "Mixer", "Deck Common", "FX Unit", "Cue"'),
+        .describe('case-insensitive substring of the category path, e.g. "FXUnit", "Mixer > EQ", "Track Deck > Cue"'),
       direction: z.enum(["in", "out", "both"]).optional(),
       query: z.string().optional().describe("case-insensitive substring of the action name"),
     },
@@ -87,6 +112,27 @@ server.registerTool(
       if (q && !(a.name ?? "").toLowerCase().includes(q)) return false;
       return true;
     });
+
+    // A silent empty result is the #1 friction point: surface the valid
+    // categories (and any near-matches) so the next call can self-correct.
+    if (results.length === 0 && (cat || q)) {
+      const categories = listActionCategories();
+      const near = cat
+        ? categories.filter((c) => {
+            const lc = c.toLowerCase();
+            return lc.includes(cat) || cat.includes(lc) || lc.split(" > ").some((seg) => seg.includes(cat) || cat.includes(seg));
+          })
+        : [];
+      return json({
+        count: 0,
+        actions: [],
+        hint:
+          `No action matched ${[cat && `category "${category}"`, direction && `direction "${direction}"`, q && `query "${query}"`].filter(Boolean).join(" + ")}. ` +
+          "`category` is a substring of the menu path — pick from availableCategories, or drop it and search by name with `query`.",
+        ...(near.length ? { nearMatches: near } : {}),
+        availableCategories: categories,
+      });
+    }
     return json({ count: results.length, actions: results });
   },
 );
@@ -164,6 +210,47 @@ server.registerTool(
     } catch (e) {
       return fail(`Could not decode .tsi: ${(e as Error).message}`);
     }
+  },
+);
+
+server.registerTool(
+  "add_led_feedback",
+  {
+    title: "Add LED feedback",
+    description:
+      "Take a MappingJSON and append the paired LED output entries — controlType \"LED\", " +
+      "interactionMode \"Output\", sharing each button's MIDI note — for every stateful button " +
+      "input that can report its state (Play, Cue, Sync, Loop Active, FX On/Buttons, hotcues, …). " +
+      "Hotcues are routed to their per-cue \"Hotcue N Type\" output automatically. Continuous " +
+      "controls are skipped. Deterministic and idempotent; returns the augmented MappingJSON ready " +
+      "to encode_mapping.\n" +
+      "Optional LED colour (Xone:K3): `colour` tints every generated LED red/orange/green, and " +
+      "`colourByAction` overrides per input action id (e.g. {\"100\":\"green\"} lights Play green). " +
+      "Colour works by re-addressing the LED's output note to that colour's layer/octave, so it " +
+      "ONLY takes effect with Latching Layers OFF (single control layer); with Latching ON the " +
+      "colour is locked to the active layer. See list_controller_layout → knowledge.led.",
+    inputSchema: {
+      mapping: MappingJson,
+      colour: z
+        .enum(["red", "orange", "green"])
+        .optional()
+        .describe("tint ALL generated LEDs this colour (Latching Layers OFF only)"),
+      colourByAction: z
+        .record(z.string(), z.enum(["red", "orange", "green"]))
+        .optional()
+        .describe('per input action id, e.g. {"100":"green","2328":"orange"}; overrides `colour`'),
+    },
+  },
+  async ({ mapping, colour, colourByAction }) => {
+    const byAction = colourByAction
+      ? Object.fromEntries(Object.entries(colourByAction).map(([k, v]) => [Number(k), v]))
+      : undefined;
+    return json(
+      withLedFeedback(mapping, {
+        ...(colour ? { colour } : {}),
+        ...(byAction ? { colourByAction: byAction } : {}),
+      }),
+    );
   },
 );
 
