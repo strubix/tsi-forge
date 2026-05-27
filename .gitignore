@@ -13,6 +13,9 @@ packages/core/test/fixtures/*.tsi
 # Generated demo output (produced by scripts/demo-*.ts).
 packages/core/demo-*.tsi
 
+# Personal mappings kept at the repo root — local deliverables, not redistributed.
+/*.tsi
+
 # Third-party reference material — kept locally for RE, not redistributed.
 # (A&H copyrighted manuals + their rasterised charts / extracted text.)
 *.pdf
