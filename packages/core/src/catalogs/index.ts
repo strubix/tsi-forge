@@ -31,3 +31,10 @@ export function listControllerIds(): string[] {
 export function getTraktorAction(id: number): TraktorAction | undefined {
   return traktorActions.find((a) => a.id === id);
 }
+
+/** Every distinct action category, sorted — the valid values for the `category` filter. */
+export function listActionCategories(): string[] {
+  const cats = new Set<string>();
+  for (const a of traktorActions) if (a.category) cats.add(a.category);
+  return [...cats].sort();
+}

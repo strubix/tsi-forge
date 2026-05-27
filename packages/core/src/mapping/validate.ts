@@ -50,6 +50,17 @@ export function validateMapping(input: unknown): ValidationReport {
       } else if (action.direction !== "both" && action.direction !== m.direction) {
         issues.push({ level: "warning", message: `action "${action.name}" is ${action.direction}-only but mapping direction is "${m.direction}"`, index });
       }
+
+      // Selector actions carry their meaning in setValueTo; without it they all
+      // resolve to index 0 (e.g. every hotcue button → hotcue 1). Stepping modes
+      // (a relative encoder walking loop sizes) drive the selector without a
+      // fixed index, so the warning would be a false positive there.
+      const stepping = ["Relative", "Increment", "Decrement"].includes(m.interactionMode);
+      if (action?.needsSetValue && m.direction === "in" && !stepping && (m.setValueTo ?? 0) === 0) {
+        const label = action.name ?? `action ${m.action}`;
+        const range = action.setValueMax !== undefined ? ` (0..${action.setValueMax})` : "";
+        issues.push({ level: "warning", message: `"${label}" selects its target via setValueTo${range}; left unset this mapping targets index 0`, index });
+      }
     }
 
     if (m.midiControl !== null && !MIDI_CONTROL.test(m.midiControl)) {

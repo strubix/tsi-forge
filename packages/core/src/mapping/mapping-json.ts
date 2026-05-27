@@ -39,6 +39,23 @@ export const MappingEntry = z.object({
   resolution: z.string(),
   comment: z.string(),
   midiRange: z.object({ min: z.number().int(), max: z.number().int() }),
+  /**
+   * `CMAD.setValueTo` — Traktor's "Set to value". Carries the *meaning* for
+   * selector actions: hotcue index (action 2328/2331: 0-3 → hotcue 1-4), loop
+   * size (2196), beatjump (2380)… and, in `Direct` interaction mode, the float
+   * target value (e.g. volume → 1.0). Omitted ⇒ 0. Interpreted per `setValueType`.
+   */
+  setValueTo: z.number().optional(),
+  /** How `setValueTo` is packed into the 4-byte field. Defaults to "int". */
+  setValueType: z.enum(["int", "float"]).optional(),
+  /**
+   * LED feedback range (`CMAD.led{Min,Max}ControllerRange`) for `out` mappings:
+   * the source-value window mapped onto `midiRange`. A boolean state (Play, Sync,
+   * Unit On, hotcue stored…) uses `{ min: 0, max: 1 }` → MIDI 0..127. Setting it
+   * also marks the range as a discrete ComboBox (matching Traktor's own output
+   * maps). Omitted ⇒ degenerate 0..0 (LED stays dark).
+   */
+  ledRange: z.object({ min: z.number().int(), max: z.number().int() }).optional(),
 });
 export type MappingEntry = z.infer<typeof MappingEntry>;
 
@@ -63,11 +80,33 @@ function valueOf(map: EnumMap, name: string): number {
   throw new Error(`unknown enum name "${name}"`);
 }
 
+/** A 4-byte big-endian int32 field. */
+function int32BE(value: number): Buffer {
+  const b = Buffer.alloc(4);
+  b.writeInt32BE(value, 0);
+  return b;
+}
+
+/** Pack `setValueTo` into its 4-byte big-endian field (int32 unless "float"). */
+function packSetValueTo(value = 0, type: "int" | "float" = "int"): Buffer {
+  if (type === "float") {
+    const b = Buffer.alloc(4);
+    b.writeFloatBE(value, 0);
+    return b;
+  }
+  return int32BE(value);
+}
+
 // ---------- projection ----------
 
 /** Project a typed mapping (+ its bound MIDI control) into a clean entry. */
 export function mappingToJson(m: Mapping, midiControl: string | null): MappingEntry {
   const s = m.settings;
+  // Read as int32: re-encoding the same int32 reproduces the bytes verbatim, so
+  // round-tripping is byte-exact even when the field actually held a float.
+  const setValueTo = s.setValueTo.readInt32BE(0);
+  const ledMin = s.ledMinControllerRange.readInt32BE(0);
+  const ledMax = s.ledMaxControllerRange.readInt32BE(0);
   return {
     action: m.traktorControlId,
     direction: m.type === MappingType.Out ? "out" : "in",
@@ -82,6 +121,8 @@ export function mappingToJson(m: Mapping, midiControl: string | null): MappingEn
     resolution: nameOf(MappingResolution, s.resolution ?? MappingResolution.None),
     comment: s.comment,
     midiRange: { min: s.ledMinMidiRange, max: s.ledMaxMidiRange },
+    ...(setValueTo !== 0 ? { setValueTo } : {}),
+    ...(ledMin !== 0 || ledMax !== 0 ? { ledRange: { min: ledMin, max: ledMax } } : {}),
   };
 }
 
@@ -105,14 +146,14 @@ export function jsonToMapping(
     rotaryAcceleration: 0,
     hasValueUI: false,
     valueUIType: ValueUIType.Slider,
-    setValueTo: Buffer.alloc(4),
+    setValueTo: packSetValueTo(entry.setValueTo, entry.setValueType),
     comment: entry.comment,
     conditionOne: { id: 0, target: 0, value: Buffer.alloc(4) },
     conditionTwo: { id: 0, target: 0, value: Buffer.alloc(4) },
-    ledMinControllerRangeUIType: ValueUIType.Slider,
-    ledMinControllerRange: Buffer.alloc(4),
-    ledMaxControllerRangeUIType: ValueUIType.Slider,
-    ledMaxControllerRange: Buffer.alloc(4),
+    ledMinControllerRangeUIType: entry.ledRange ? ValueUIType.ComboBox : ValueUIType.Slider,
+    ledMinControllerRange: int32BE(entry.ledRange?.min ?? 0),
+    ledMaxControllerRangeUIType: entry.ledRange ? ValueUIType.ComboBox : ValueUIType.Slider,
+    ledMaxControllerRange: int32BE(entry.ledRange?.max ?? 0),
     ledMinMidiRange: entry.midiRange.min,
     ledMaxMidiRange: entry.midiRange.max,
     ledInvert: false,

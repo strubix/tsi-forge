@@ -45,6 +45,36 @@ export interface PhysicalControl {
   layers: LayerDefault[];
 }
 
+/**
+ * Operational hardware behaviour the host LLM must know to build a *correct*
+ * mapping — distilled from the vendor documentation as plain facts (never the
+ * copyrighted text or charts themselves). Surfaced verbatim by
+ * `list_controller_layout` so every session has the knowledge that is otherwise
+ * easy to get wrong (LED colour addressing, the layer/latching model, …).
+ */
+export interface ControllerKnowledge {
+  /** How the host addresses LED colours. */
+  led: {
+    /** One-line governing rule. */
+    rule: string;
+    /** Colour shown per layer and what selects it. */
+    colourByLayer: { layer: number; colour: string; selectedBy: string }[];
+    /** Caveats (velocity's role, colour bleed when layers are off, …). */
+    notes: string[];
+  };
+  /** Multi-layer control model and how the *user* enables it on the device. */
+  layers: {
+    /** Default behaviour and why extra layers may be unreachable. */
+    rule: string;
+    /** Exact hardware steps to turn the layers on. */
+    enable: string;
+    /** Why 3 control layers and custom per-button colours are mutually exclusive. */
+    coupling: string;
+  };
+  /** Per-control-kind gotchas (encoder direction, unbound buttons, …). */
+  controls?: string[];
+}
+
 /** A controller's full physical + default-MIDI description. */
 export interface ControllerLayout {
   /** Catalog key, e.g. `xone-k3`. */
@@ -57,6 +87,8 @@ export interface ControllerLayout {
   defaultChannel: number;
   layerCount: number;
   controls: PhysicalControl[];
+  /** Operational behaviour the host must know (LED colours, layers, …). */
+  knowledge?: ControllerKnowledge;
   /** Free-form provenance / caveats surfaced to the LLM. */
   notes?: string[];
 }
@@ -69,7 +101,22 @@ export interface TraktorAction {
   id: number;
   /** Human name, e.g. `Play/Pause`. `null` while the id is un-reverse-engineered. */
   name: string | null;
-  /** Coarse grouping, e.g. `Transport`, `Mixer`, `FX`. */
+  /** Coarse grouping, e.g. `Deck Common`, `Mixer`, `FXUnit`. */
   category?: string;
   direction: ActionDirection;
+  /**
+   * Selector action: its meaning is carried by `MappingEntry.setValueTo`, not by
+   * the MIDI value. Hotcue (2328/2331 → cue index), loop size (2196)… Multiple
+   * controls share the action and differ only by `setValueTo`. `validateMapping`
+   * warns when such a mapping leaves `setValueTo` unset.
+   */
+  needsSetValue?: boolean;
+  /** For a selector, the largest valid `setValueTo` index (range is `0..setValueMax`). */
+  setValueMax?: number;
+  /**
+   * Default LED controller-range when this action is mapped as output. A boolean
+   * state (Play, Sync, FX On…) is `{ 0, 1 }`; richer outputs (hotcue type) differ.
+   * Consumed by the LED-feedback helper. Omitted ⇒ treat as boolean `{ 0, 1 }`.
+   */
+  ledRange?: { min: number; max: number };
 }

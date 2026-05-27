@@ -9,6 +9,7 @@ export * from "./frames/midi-definition.js";
 export * from "./frames/document.js";
 export * from "./container/tsi-xml.js";
 export * from "./mapping/mapping-json.js";
+export * from "./mapping/led.js";
 export * from "./mapping/encode.js";
 export * from "./mapping/template.js";
 export * from "./mapping/validate.js";

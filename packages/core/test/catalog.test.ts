@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   getControllerLayout,
   getTraktorAction,
+  listActionCategories,
   listControllerIds,
   traktorActions,
   xoneK3,
@@ -75,6 +76,23 @@ describe("Xone:K3 layout", () => {
     expect(enc.layers[1]!.binding).toBe("Ch15.CC.022");
   });
 
+  test("carries the hardware knowledge base (LED colour + layer model)", () => {
+    const k = xoneK3.knowledge;
+    expect(k).toBeDefined();
+    // LED colour is addressed by note octave/layer, not velocity.
+    expect(k!.led.rule.toLowerCase()).toContain("octave");
+    expect(k!.led.colourByLayer.map((c) => c.colour)).toEqual(["red", "orange", "green"]);
+    expect(k!.led.colourByLayer).toHaveLength(3);
+    // The latching-layers requirement + how to enable it must be spelled out.
+    expect(k!.layers.enable.toLowerCase()).toContain("latching");
+    expect(k!.layers.enable.toLowerCase()).toContain("all controls");
+    expect(k!.layers.coupling.length).toBeGreaterThan(0);
+    // Encoder-invert gotcha is recorded.
+    expect(k!.controls?.some((c) => c.toLowerCase().includes("invert"))).toBe(true);
+    // The two MUST-KNOW caveats are mirrored into the quick-glance notes.
+    expect(xoneK3.notes?.some((n) => n.includes("MUST-KNOW") && /latching/i.test(n))).toBe(true);
+  });
+
   test("LAYER and SHIFT are unbound by the factory map", () => {
     for (const id of ["layer", "shift"]) {
       const c = xoneK3.controls.find((x) => x.id === id)!;
@@ -97,11 +115,43 @@ describe("Traktor action catalog", () => {
     expect(getTraktorAction(999999)).toBeUndefined();
   });
 
-  test("every action is named, ids are unique, directions are valid", () => {
+  test("every action is named or explicitly unidentified; ids unique; directions valid", () => {
     const ids = traktorActions.map((a) => a.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(traktorActions.every((a) => a.name && a.name.length > 0)).toBe(true);
+
+    const named = traktorActions.filter((a) => a.name && a.name.length > 0);
+    expect(named.length).toBeGreaterThan(450);
+
+    // The only unnamed entries are the recognised-but-unlabelled K2-fixture ids.
+    const unidentified = traktorActions.filter((a) => a.name === null).map((a) => a.id);
+    expect(unidentified.sort((x, y) => x - y)).toEqual([
+      340, 341, 342, 343, 344, 345, 346, 350, 351, 352, 353, 354, 355, 360, 2189,
+    ]);
+
     const dirs = new Set(traktorActions.map((a) => a.direction));
     for (const d of dirs) expect(["in", "out", "both"]).toContain(d);
+  });
+
+  test("selector actions and LED ranges carry metadata", () => {
+    expect(getTraktorAction(2328)).toMatchObject({ needsSetValue: true, setValueMax: 31 });
+    expect(getTraktorAction(2196)).toMatchObject({ needsSetValue: true });
+    expect(getTraktorAction(2333)).toMatchObject({ ledRange: { min: -1, max: 5 } });
+    // Plain stateful actions carry no explicit ledRange (helper defaults to {0,1}).
+    expect(getTraktorAction(100)?.ledRange).toBeUndefined();
+    expect(getTraktorAction(100)?.needsSetValue).toBeUndefined();
+  });
+
+  test("unidentified ids keep their decoded direction and boolean LED hint", () => {
+    expect(getTraktorAction(360)).toMatchObject({ name: null, direction: "in" });
+    expect(getTraktorAction(344)).toMatchObject({ name: null, direction: "both", ledRange: { min: 0, max: 1 } });
+  });
+
+  test("listActionCategories exposes the real category vocabulary", () => {
+    const cats = listActionCategories();
+    expect(cats).toContain("FXUnit"); // not "FX Unit"
+    expect(cats).toContain("Deck Common");
+    expect(cats).toContain("Track Deck > Cue");
+    expect(cats).not.toContain("Transport"); // the example that used to mislead
+    expect([...cats]).toEqual([...cats].sort()); // sorted
   });
 });

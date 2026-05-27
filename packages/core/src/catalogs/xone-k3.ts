@@ -197,9 +197,58 @@ export const xoneK3: ControllerLayout = {
   defaultChannel: CHANNEL,
   layerCount: 3,
   controls,
+  knowledge: {
+    led: {
+      rule:
+        "LED colour is selected by the OCTAVE of the note the host lights — i.e. which layer's " +
+        "address. The MIDI velocity is always 0-127 and does NOT pick the colour. So to show a " +
+        "button in a given colour, send its output to that layer's note.",
+      colourByLayer: [
+        { layer: 1, colour: "red", selectedBy: "the layer-1 note (lowest octave band)" },
+        { layer: 2, colour: "orange", selectedBy: "the layer-2 note (+3 octaves)" },
+        { layer: 3, colour: "green", selectedBy: "the layer-3 note (+6 octaves)" },
+      ],
+      notes: [
+        "Confirmed against the K2 reference fixtures: Play/Cue LEDs sit on octave-1 notes (red), " +
+          "FX-Unit-On on octaves 4-5 (orange), Hotcue-Type on octaves 7-8 (green) — all with midiRange 0-127.",
+        "With Latching Layers OFF, the device shows every layer's LED output simultaneously on each " +
+          "physical button, so colours 'bleed' (a stored hotcue can turn a transport pad green). With " +
+          "Latching Layers ON, only the active layer's colour is shown.",
+        "You CAN pick a button's colour from a .tsi WITHOUT a Unit Map: send its LED output to the " +
+          "note on the desired colour's layer (e.g. light Play green by addressing its layer-3 note " +
+          "while the input stays on layer 1). This only works with Latching Layers OFF — the helper " +
+          "`withLedFeedback`/`add_led_feedback` does it via `colour`/`colourByAction`.",
+        "Arbitrary RGB independent of the three layer-colours still requires a custom Unit Map in the " +
+          "Xone Controller Editor app — the .tsi can only reach the 3 layer-addressed colours.",
+      ],
+    },
+    layers: {
+      rule:
+        "By default (Latching Layers OFF) every control emits ONLY layer 1; layers 2 & 3 are " +
+        "unreachable as inputs and exist only as alternate LED-colour addresses. A 3-layer mapping " +
+        "therefore does nothing beyond layer 1 until the user enables Latching Layers on the device.",
+      enable:
+        "Hold the bottom-left encoder while powering the K3 (USB or X-LINK) → rotate to the 2nd " +
+        "top-row matrix switch (LATCHING LAYERS) → press the encoder (SEL) → choose ALL CONTROLS → " +
+        "press SEL to store → press SHIFT to restart.",
+      coupling:
+        "The three note addresses double as both the three control layers AND the three LED colours. " +
+        "You cannot have 3 control layers and custom per-button colours at once: with Latching Layers " +
+        "ON the colour is locked to the active layer (1=red, 2=orange, 3=green).",
+    },
+    controls: [
+      "Relative encoders default to FROM=127 TO=0 (A&H convention), so Traktor often reads them " +
+        "reversed — set the entry's `invert: true` if a turn goes the wrong way.",
+      "LAYER and SHIFT send no MIDI by default. LAYER cycles the layers ONLY when Latching Layers " +
+        "are enabled; otherwise pressing it does nothing.",
+      "Top-row encoder pushes and all push-switches have RGB LEDs; the two bottom-encoder pushes do not.",
+    ],
+  },
   notes: [
     "Factory Map is byte-identical to the Xone:K2; these defaults match the K2.",
     "Switch notes follow the verified rule layer N = layer 1 + 3·(N-1) octaves.",
     "Absolute-CC layers follow layer N = layer 1 + 22·(N-1) (pots+faders), per the A&H SEND charts.",
+    "MUST-KNOW: a 3-layer mapping needs Latching Layers enabled on the device (see knowledge.layers.enable).",
+    "MUST-KNOW: LED colour = note octave/layer (1=red, 2=orange, 3=green), not velocity (see knowledge.led).",
   ],
 };

@@ -16,8 +16,9 @@
  *    were dropped in favour of the plain Traktor label + the `category` field;
  *    direction is the capability Traktor exposes (in/out), not cmdr code.
  *
- * Scope: 491 commands. Ids observed in the K2 fixture but absent from this
- * table (340-346, 350-355, 360, 2189) remain un-identified reverse-engineering.
+ * Scope: 491 named commands. 15 further ids seen in the K2 fixtures (340-346,
+ * 350-355, 360, 2189) are *recognised* below with their factual direction but
+ * left `name: null` until labelled from Traktor's own Controller Manager.
  */
 
 import type { TraktorAction } from "./types.js";
@@ -519,6 +520,63 @@ const RAW: ReadonlyArray<
   [8194, "Cruise Mode On", "Global", "both"],
 ];
 
-export const traktorActions: TraktorAction[] = RAW.map(
-  ([id, name, category, direction]) => ({ id, name, category, direction }),
-);
+/**
+ * Selector actions: meaning carried by `setValueTo`, not the MIDI value. The
+ * value is the largest valid index (`0..max`). Hotcues 1-32, loop sizes 0-30.
+ */
+const SELECTORS: Readonly<Record<number, number>> = {
+  2196: 30, // Loop Size Selector
+  2317: 30, // Loop Size Select + Set
+  2318: 30, // Backward Loop Size Select + Set
+  2328: 31, // Select/Set+Store Hotcue (cue index 0-31)
+  2331: 31, // Delete Hotcue (cue index 0-31)
+};
+
+/** Default LED controller-range for output mappings whose range isn't boolean. */
+const LED_RANGES: Readonly<Record<number, { min: number; max: number }>> = {
+  2333: { min: -1, max: 5 }, // Hotcue 1 Type
+  2334: { min: -1, max: 5 }, // Hotcue 2 Type
+  2335: { min: -1, max: 5 }, // Hotcue 3 Type
+  2336: { min: -1, max: 5 }, // Hotcue 4 Type
+  2337: { min: -1, max: 5 }, // Hotcue 5 Type
+  2338: { min: -1, max: 5 }, // Hotcue 6 Type
+  2339: { min: -1, max: 5 }, // Hotcue 7 Type
+  2340: { min: -1, max: 5 }, // Hotcue 8 Type
+};
+
+/**
+ * Ids observed in the K2 factory fixtures but not yet labelled. They are the
+ * multi-layer channel-strip controls (3 pots + 1 fader per deck, several with
+ * LED feedback). Recognised here — with their *factual* direction decoded from
+ * the fixtures and, for the boolean ones, a `{0,1}` LED range — so the tools
+ * stop flagging them as unknown ids. Names stay `null`: per project policy a
+ * label must come from Traktor's own Controller Manager, never from cmdr.
+ * [id, direction, ledRange?]
+ */
+const UNIDENTIFIED: ReadonlyArray<
+  readonly [id: number, direction: TraktorAction["direction"], ledRange?: { min: number; max: number }]
+> = [
+  [340, "both"], [341, "both"], [342, "both"], [343, "both"], // continuous + LED ring
+  [344, "both", { min: 0, max: 1 }], [345, "both", { min: 0, max: 1 }], [346, "both", { min: 0, max: 1 }],
+  [350, "in"], [351, "in"], [352, "in"], // continuous, no LED
+  [353, "both", { min: 0, max: 1 }], [354, "both", { min: 0, max: 1 }], [355, "both", { min: 0, max: 1 }],
+  [360, "in"], // continuous, Direct-to-1.0
+  [2189, "in"], // momentary button
+];
+
+export const traktorActions: TraktorAction[] = [
+  ...RAW.map(([id, name, category, direction]) => ({
+    id,
+    name,
+    category,
+    direction,
+    ...(id in SELECTORS ? { needsSetValue: true, setValueMax: SELECTORS[id] } : {}),
+    ...(id in LED_RANGES ? { ledRange: LED_RANGES[id] } : {}),
+  })),
+  ...UNIDENTIFIED.map(([id, direction, ledRange]) => ({
+    id,
+    name: null,
+    direction,
+    ...(ledRange ? { ledRange } : {}),
+  })),
+];
