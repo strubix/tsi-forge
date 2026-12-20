@@ -93,6 +93,24 @@ describe("withLedFeedback", () => {
   });
 });
 
+describe("withLedFeedback per deck", () => {
+  test("gives each deck its own output when two decks share a button and action", () => {
+    const shared: MappingJson = {
+      controller: "Generic MIDI",
+      mappings: [
+        inButton({ comment: "Play A" }),
+        inButton({ targetDeck: "B", conditions: [{ id: 2548, value: 1 }], comment: "Play B (SHIFT)" }),
+      ],
+    };
+    const out = withLedFeedback(shared).mappings.filter((m) => m.direction === "out");
+    expect(out.map((m) => [m.targetDeck, m.midiControl])).toEqual([
+      ["A", "Ch15.Note.C2"],
+      ["B", "Ch15.Note.C2"],
+    ]);
+    expect(withLedFeedback(withLedFeedback(shared)).mappings).toHaveLength(4);
+  });
+});
+
 describe("LED colour addressing", () => {
   test("recolourNote swaps a note to the same control's colour-layer note", () => {
     // matrix.a1: C2 (layer 1 = red) → C5 (layer 2 = orange) → C8 (layer 3 = green).

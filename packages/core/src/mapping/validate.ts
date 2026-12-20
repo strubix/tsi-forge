@@ -80,7 +80,8 @@ export function validateMapping(input: unknown): ValidationReport {
       // (a relative encoder walking loop sizes) drive the selector without a
       // fixed index, so the warning would be a false positive there.
       const stepping = ["Relative", "Increment", "Decrement"].includes(m.interactionMode);
-      if (action?.needsSetValue && m.direction === "in" && !stepping && (m.setValueTo ?? 0) === 0) {
+      // Index 0 is a real target (hotcue 1) when the value UI is on: decoding drops a 0, so only the UI tells.
+      if (action?.needsSetValue && m.direction === "in" && !stepping && (m.setValueTo ?? 0) === 0 && !m.hasValueUI) {
         const label = action.name ?? `action ${m.action}`;
         const range = action.setValueMax !== undefined ? ` (0..${action.setValueMax})` : "";
         issues.push({ level: "warning", message: `"${label}" selects its target via setValueTo${range}; left unset this mapping targets index 0`, index });

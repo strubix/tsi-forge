@@ -163,7 +163,9 @@ export function ledOutputEntry(
 
 /**
  * Append LED `out` entries for every stateful button input that can report its
- * state and doesn't already have one. Idempotent: re-running adds nothing.
+ * state and doesn't already have one: one per LED note, action and deck, so Play
+ * A and Play B on the same button (e.g. B behind SHIFT) each get their own output
+ * (they then share one LED note). Idempotent: re-running adds nothing.
  * Continuous controls (faders/knobs) are skipped — LEDs are a button affair.
  *
  * Pass `colour` to tint every generated LED, and/or `colourByAction` to override
@@ -182,7 +184,7 @@ export function withLedFeedback(
   } = {},
 ): MappingJson {
   const controllerId = opts.controllerId ?? getLayoutForDevice(mapping.controller)?.id;
-  const key = (m: { midiControl: string | null; action: number }) => `${m.midiControl}#${m.action}`;
+  const key = (m: MappingEntry) => `${m.midiControl}#${m.action}#${m.targetDeck}`;
   const haveOut = new Set(mapping.mappings.filter((m) => m.direction === "out").map(key));
 
   const additions: MappingEntry[] = [];
