@@ -111,7 +111,7 @@ bun run build        # emit dist/ (JS + .d.ts) for npm/npx
 
 ## Custom mappings
 
-tsi-forge is built and maintained by **[Klamath Studio](https://klamathstudio.com/en/work#tsi-forge)**, a web development studio based in Lyon, France.
+tsi-forge is built and maintained by **[Klamath Studio](https://klamathstudio.com/en/work/tsi-forge)**, a web development studio based in Lyon, France.
 
 Rather not do it yourself? We build custom Traktor mappings on request, for a Xone:K3 on its own or alongside a Xone:96 mixer, fitted to the way you mix. Write to [contact@klamathstudio.com](mailto:contact@klamathstudio.com?subject=Custom%20Traktor%20mapping).
 

@@ -8,7 +8,7 @@
 
 The reverse-engineered binary `.tsi` format (big-endian frames, base64-wrapped in XML) behind a typed, round-trippable API — plus the Allen & Heath Xone:K3 layout and the Traktor action catalog. No I/O beyond reading its bundled template; no LLM dependency.
 
-> Part of [tsi-forge](https://github.com/strubix/tsi-forge), built and maintained by [Klamath Studio](https://klamathstudio.com/en/work#tsi-forge). v1 scope: Xone:K3 + Traktor Pro 3.
+> Part of [tsi-forge](https://github.com/strubix/tsi-forge), built and maintained by [Klamath Studio](https://klamathstudio.com/en/work/tsi-forge). v1 scope: Xone:K3 + Traktor Pro 3.
 
 ## Install
 

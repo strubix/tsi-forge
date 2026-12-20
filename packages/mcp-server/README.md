@@ -8,7 +8,7 @@
 
 The server exposes deterministic primitives over stdio; your MCP host (Claude Desktop, Claude Code, …) does the reasoning. v1 targets the **Allen & Heath Xone:K3** on **Traktor Pro 3**.
 
-> Part of [tsi-forge](https://github.com/strubix/tsi-forge), built and maintained by [Klamath Studio](https://klamathstudio.com/en/work#tsi-forge).
+> Part of [tsi-forge](https://github.com/strubix/tsi-forge), built and maintained by [Klamath Studio](https://klamathstudio.com/en/work/tsi-forge).
 
 ## Install
 
