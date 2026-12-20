@@ -9,7 +9,8 @@
  * the action catalog, so the host LLM (or `add_led_feedback`) can fill it in.
  */
 
-import { getControllerLayout, getTraktorAction } from "../catalogs/index.js";
+import { getControllerLayout, getLayoutForDevice, getTraktorAction } from "../catalogs/index.js";
+import type { ControllerLayout } from "../catalogs/types.js";
 import type { MappingEntry, MappingJson } from "./mapping-json.js";
 
 /** `Select/Set+Store Hotcue` — addresses a cue by `setValueTo` (0-based). */
@@ -58,6 +59,35 @@ export function recolourNote(
   return null;
 }
 
+/**
+ * Any LED colour name: a Xone:K3 `LedColour`, or a palette colour of a native NI
+ * device (`Green`, `Cyan`… see `ControllerLayout.ledPalette`).
+ */
+export type LedColourName = LedColour | (string & {});
+
+/**
+ * Where the LED of input `midiControl` lives on a *native* device, in `colour`
+ * (default: the layout's `ledDefaultColour`). `palette` LEDs are addressed
+ * `<control>.<Colour>`; a `single` LED is the control itself. Returns `null` for
+ * a control without LED. Throws on a colour the device doesn't have.
+ */
+function nativeLedAddress(
+  layout: ControllerLayout,
+  midiControl: string,
+  colour?: string,
+): string | null {
+  const control = layout.controls.find((c) => c.layers.some((l) => l.binding === midiControl));
+  if (!control?.led) return null;
+  if (control.led === "single") return midiControl;
+  const palette = layout.ledPalette ?? [];
+  const wanted = colour ?? layout.ledDefaultColour ?? palette[0];
+  const match = palette.find((c) => c.toLowerCase() === wanted?.toLowerCase());
+  if (!match) {
+    throw new Error(`unknown LED colour "${wanted}" for ${layout.model}; one of: ${palette.join(", ")}`);
+  }
+  return `${midiControl}.${match}`;
+}
+
 interface LedSource {
   action: number;
   ledRange: { min: number; max: number };
@@ -81,15 +111,17 @@ function ledSourceFor(inEntry: MappingEntry): LedSource | null {
  * Build the paired LED `out` entry for an input button, or `null` if the action
  * can't report state (input-only, or no MIDI note). Pass `ledAction`/`ledRange`
  * to override the catalog-derived defaults (e.g. a non-standard LED source), and
- * `colour` to tint the LED — the output note is re-addressed to that colour's
- * layer via `recolourNote` (no-op if the note isn't a known LED control).
+ * `colour` to tint the LED. On the Xone:K3 the output note is re-addressed to
+ * that colour's layer via `recolourNote` (no-op if the note isn't a known LED
+ * control); on a native NI device the output is that colour's own address, and a
+ * control without LED yields `null`.
  */
 export function ledOutputEntry(
   inEntry: MappingEntry,
   opts: {
     ledAction?: number;
     ledRange?: { min: number; max: number };
-    colour?: LedColour;
+    colour?: LedColourName;
     controllerId?: string;
   } = {},
 ): MappingEntry | null {
@@ -100,9 +132,14 @@ export function ledOutputEntry(
       : ledSourceFor(inEntry);
   if (!source) return null;
 
-  const midiControl = opts.colour
-    ? recolourNote(inEntry.midiControl, opts.colour, opts.controllerId) ?? inEntry.midiControl
-    : inEntry.midiControl;
+  const layout = getControllerLayout(opts.controllerId ?? "xone-k3");
+  let midiControl: string | null = inEntry.midiControl;
+  if (layout?.protocol === "native") {
+    midiControl = nativeLedAddress(layout, inEntry.midiControl, opts.colour);
+    if (midiControl === null) return null;
+  } else if (opts.colour) {
+    midiControl = recolourNote(inEntry.midiControl, opts.colour as LedColour, opts.controllerId) ?? inEntry.midiControl;
+  }
 
   return {
     ...inEntry,
@@ -116,6 +153,11 @@ export function ledOutputEntry(
     // `setValueTo` selects the input target; it is meaningless on the LED entry.
     setValueTo: undefined,
     setValueType: undefined,
+    // Input modifier conditions must NOT gate the LED — feedback should always show.
+    conditions: undefined,
+    // The value-UI flags belong to the input selector, not the output LED.
+    hasValueUI: undefined,
+    valueUIType: undefined,
   };
 }
 
@@ -126,17 +168,20 @@ export function ledOutputEntry(
  *
  * Pass `colour` to tint every generated LED, and/or `colourByAction` to override
  * per input action id (e.g. `{ 100: "green" }` lights Play green). `colourByAction`
- * wins over `colour`. Colours only take effect with Latching Layers OFF — see
- * `recolourNote`.
+ * wins over `colour`. On the Xone:K3 colours only take effect with Latching
+ * Layers OFF (see `recolourNote`); on a native NI device they name a palette
+ * colour (`Green`, `Cyan`…). The controller defaults to the one `mapping.controller`
+ * names.
  */
 export function withLedFeedback(
   mapping: MappingJson,
   opts: {
-    colour?: LedColour;
-    colourByAction?: Record<number, LedColour>;
+    colour?: LedColourName;
+    colourByAction?: Record<number, LedColourName>;
     controllerId?: string;
   } = {},
 ): MappingJson {
+  const controllerId = opts.controllerId ?? getLayoutForDevice(mapping.controller)?.id;
   const key = (m: { midiControl: string | null; action: number }) => `${m.midiControl}#${m.action}`;
   const haveOut = new Set(mapping.mappings.filter((m) => m.direction === "out").map(key));
 
@@ -146,7 +191,7 @@ export function withLedFeedback(
     const colour = opts.colourByAction?.[m.action] ?? opts.colour;
     const led = ledOutputEntry(m, {
       ...(colour ? { colour } : {}),
-      ...(opts.controllerId ? { controllerId: opts.controllerId } : {}),
+      ...(controllerId ? { controllerId } : {}),
     });
     if (!led) continue;
     const k = key(led);

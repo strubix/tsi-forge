@@ -5,7 +5,8 @@
  * `error`-level issue.
  */
 
-import { getTraktorAction } from "../catalogs/index.js";
+import { getLayoutForDevice, getTraktorAction } from "../catalogs/index.js";
+import type { ControllerLayout } from "../catalogs/types.js";
 import { MappingJson as MappingJsonSchema } from "./mapping-json.js";
 import { UNASSIGNED_ACTION } from "./template.js";
 
@@ -24,6 +25,23 @@ export interface ValidationReport {
 /** "Ch15.CC.000" / "Ch01.Note.C4" — channel 1-16, CC or Note, non-empty target. */
 const MIDI_CONTROL = /^Ch(1[0-6]|[1-9])\.(CC|Note)\..+$/;
 
+/** The exact input and LED-output names a native device accepts. */
+function nativeAddresses(layout: ControllerLayout): { inputs: Set<string>; outputs: Set<string> } {
+  const inputs = new Set<string>();
+  const outputs = new Set<string>();
+  for (const control of layout.controls) {
+    for (const l of control.layers) {
+      if (l.binding === null) continue;
+      inputs.add(l.binding);
+      if (control.led === "single") outputs.add(l.binding);
+      if (control.led === "palette") {
+        for (const colour of layout.ledPalette ?? []) outputs.add(`${l.binding}.${colour}`);
+      }
+    }
+  }
+  return { inputs, outputs };
+}
+
 export function validateMapping(input: unknown): ValidationReport {
   const issues: ValidationIssue[] = [];
 
@@ -36,7 +54,13 @@ export function validateMapping(input: unknown): ValidationReport {
   }
 
   const json = parsed.data;
-  const inByControl = new Map<string, number>();
+  const layout = getLayoutForDevice(json.controller);
+  const native = layout?.protocol === "native" ? nativeAddresses(layout) : null;
+  let notOverridden = 0;
+  // Per physical control, the first IN-mapping index seen for each condition
+  // signature. Two IN mappings on one control only clash if their modifier
+  // conditions match (e.g. both unconditional) — a Shift-gated split is fine.
+  const inByControl = new Map<string, Map<string, number>>();
 
   json.mappings.forEach((m, index) => {
     if (m.action === UNASSIGNED_ACTION) {
@@ -63,20 +87,49 @@ export function validateMapping(input: unknown): ValidationReport {
       }
     }
 
-    if (m.midiControl !== null && !MIDI_CONTROL.test(m.midiControl)) {
+    if (native && m.midiControl !== null) {
+      const known = m.direction === "in" ? native.inputs : native.outputs;
+      if (!known.has(m.midiControl)) {
+        const hint =
+          m.direction === "in"
+            ? 'expected a control name from list_controller_layout, e.g. "Left.PLAY Button"'
+            : 'expected an LED output "<control>.<Colour>", e.g. "Left.PLAY Button.Green", or "Shift Button"';
+        issues.push({ level: "error", message: `unknown ${m.direction === "in" ? "control" : "LED output"} "${m.midiControl}" for ${json.controller} (${hint})`, index });
+      }
+      if (m.direction === "in" && !m.overrideFactoryMap) notOverridden++;
+    } else if (m.midiControl !== null && !MIDI_CONTROL.test(m.midiControl)) {
       issues.push({ level: "error", message: `malformed midiControl "${m.midiControl}" (expected e.g. "Ch15.CC.000")`, index });
     }
 
-    // Double-binding: two IN mappings driven by the same physical control.
+    // Double-binding: two IN mappings on the same control with the SAME modifier
+    // conditions genuinely conflict; a condition-split (Shift) is intentional.
     if (m.midiControl !== null && m.direction === "in") {
-      const prev = inByControl.get(m.midiControl);
+      const sig = JSON.stringify(
+        (m.conditions ?? []).map((c) => [c.id, c.target ?? 0, c.value]).sort(),
+      );
+      let bySig = inByControl.get(m.midiControl);
+      if (!bySig) {
+        bySig = new Map();
+        inByControl.set(m.midiControl, bySig);
+      }
+      const prev = bySig.get(sig);
       if (prev !== undefined) {
-        issues.push({ level: "warning", message: `${m.midiControl} drives multiple IN mappings (#${prev} and #${index})`, index });
+        const cond = sig === "[]" ? "" : " with the same modifier conditions";
+        issues.push({ level: "warning", message: `${m.midiControl} drives multiple IN mappings${cond} (#${prev} and #${index})`, index });
       } else {
-        inByControl.set(m.midiControl, index);
+        bySig.set(sig, index);
       }
     }
   });
+
+  if (notOverridden > 0) {
+    issues.push({
+      level: "warning",
+      message:
+        `${notOverridden} input(s) on ${json.controller} leave overrideFactoryMap off: Traktor's built-in ` +
+        "function ALSO fires on those controls. Set overrideFactoryMap: true unless that is intended.",
+    });
+  }
 
   return { ok: !issues.some((i) => i.level === "error"), issues };
 }

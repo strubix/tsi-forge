@@ -1,8 +1,7 @@
 /**
  * `MappingJSON` → importable `.tsi`, by *template injection*.
  *
- * A `.tsi` carries far more than the user's mappings: a "Generic MIDI" device
- * record, version/ports, and the `DDCI/DDCO` tables that enumerate the device's
+ * A `.tsi` carries far more than the user's mappings: a device record, version/ports, and the `DDCI/DDCO` tables that enumerate the device's
  * full MIDI space. Synthesising those from scratch is error-prone, so instead we
  * decode a bundled empty-shell template, swap *only* its `DDCB` (the mappings +
  * their MIDI bindings) for the supplied ones, re-encode, and splice the blob
@@ -22,13 +21,27 @@ import {
   decodeDocument,
   encodeDocument,
 } from "../frames/document.js";
+import { getControllerLayout, getLayoutForDevice } from "../catalogs/index.js";
 import { type MappingJson, documentToMappingJson, jsonToMapping } from "./mapping-json.js";
 
-const TEMPLATE_URL = new URL("../templates/xone-k3.tsi", import.meta.url);
+/** A bundled empty-shell `.tsi` template (full XML container), by file name. */
+function readTemplate(file: string): string {
+  return readFileSync(fileURLToPath(new URL(`../templates/${file}`, import.meta.url)), "utf8");
+}
 
 /** The bundled empty-shell Xone:K3 `.tsi` template (full XML container). */
 export function k3Template(): string {
-  return readFileSync(fileURLToPath(TEMPLATE_URL), "utf8");
+  return readTemplate("xone-k3.tsi");
+}
+
+/**
+ * The bundled template for a controller, by catalog id (`traktor-x1-mk3`) or by
+ * `.tsi` device name (`Traktor.Kontrol X1MK3`, `Generic MIDI`). Falls back to the
+ * Xone:K3 shell for an unknown device.
+ */
+export function templateFor(controller: string): string {
+  const layout = getControllerLayout(controller) ?? getLayoutForDevice(controller);
+  return readTemplate(layout?.template ?? "xone-k3.tsi");
 }
 
 /**
@@ -52,10 +65,13 @@ export function mappingsFromJson(json: MappingJson): DeviceMappings {
 
 /**
  * Render a `MappingJSON` into a full, importable `.tsi` document. `templateXml`
- * defaults to the bundled Xone:K3 shell; pass your own to retarget another
- * decoded device.
+ * defaults to the bundled shell of the device named by `json.controller`; pass
+ * your own to retarget another decoded device.
  */
-export function encodeMappingToTsi(json: MappingJson, templateXml: string = k3Template()): string {
+export function encodeMappingToTsi(
+  json: MappingJson,
+  templateXml: string = templateFor(json.controller),
+): string {
   const blobs = deviceBlobEntries(templateXml);
   const controller = blobs.find((e) => e.name.includes("Controller")) ?? blobs[0];
   if (!controller) throw new Error("template carries no device blob");

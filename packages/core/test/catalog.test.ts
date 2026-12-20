@@ -81,22 +81,41 @@ describe("Xone:K3 layout", () => {
     expect(k).toBeDefined();
     // LED colour is addressed by note octave/layer, not velocity.
     expect(k!.led.rule.toLowerCase()).toContain("octave");
-    expect(k!.led.colourByLayer.map((c) => c.colour)).toEqual(["red", "orange", "green"]);
+    expect(k!.led.colourByLayer!.map((c) => c.colour)).toEqual(["red", "orange", "green"]);
     expect(k!.led.colourByLayer).toHaveLength(3);
     // The latching-layers requirement + how to enable it must be spelled out.
-    expect(k!.layers.enable.toLowerCase()).toContain("latching");
-    expect(k!.layers.enable.toLowerCase()).toContain("all controls");
-    expect(k!.layers.coupling.length).toBeGreaterThan(0);
+    expect(k!.layers!.enable.toLowerCase()).toContain("latching");
+    expect(k!.layers!.enable.toLowerCase()).toContain("all controls");
+    expect(k!.layers!.coupling.length).toBeGreaterThan(0);
     // Encoder-invert gotcha is recorded.
     expect(k!.controls?.some((c) => c.toLowerCase().includes("invert"))).toBe(true);
     // The two MUST-KNOW caveats are mirrored into the quick-glance notes.
     expect(xoneK3.notes?.some((n) => n.includes("MUST-KNOW") && /latching/i.test(n))).toBe(true);
   });
 
-  test("LAYER and SHIFT are unbound by the factory map", () => {
+  test("LAYER and SHIFT carry their factory notes (C0 / D#0) with LEDs", () => {
+    // Verified against the A&H SEND/RETURN charts: both are user-assignable Note
+    // switches with RGB LEDs, packed into octave 0 at +4 semitones/layer.
+    const expected: Record<string, string[]> = {
+      layer: ["Ch15.Note.C0", "Ch15.Note.E0", "Ch15.Note.G#0"],
+      shift: ["Ch15.Note.D#0", "Ch15.Note.G0", "Ch15.Note.B0"],
+    };
     for (const id of ["layer", "shift"]) {
       const c = xoneK3.controls.find((x) => x.id === id)!;
-      expect(c.layers.every((l) => l.binding === null)).toBe(true);
+      expect(c.hasLed).toBe(true);
+      expect(c.layers.map((l) => l.binding)).toEqual(expected[id]!);
+    }
+  });
+
+  test("bottom-encoder pushes are C#0 / D0 (octave-0, +4 semitones/layer, no LED)", () => {
+    const expected: Record<string, string[]> = {
+      "enc.bottom.1.push": ["Ch15.Note.C#0", "Ch15.Note.F0", "Ch15.Note.A0"],
+      "enc.bottom.2.push": ["Ch15.Note.D0", "Ch15.Note.F#0", "Ch15.Note.A#0"],
+    };
+    for (const id of Object.keys(expected)) {
+      const c = xoneK3.controls.find((x) => x.id === id)!;
+      expect(c.hasLed).toBe(false);
+      expect(c.layers.map((l) => l.binding)).toEqual(expected[id]!);
     }
   });
 });

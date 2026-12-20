@@ -3,7 +3,9 @@
  * controller. One entry per physical control on the requested layer, pre-filled
  * with the factory MIDI binding and a control-type/interaction default inferred
  * from the control's kind. The Traktor action is left as `UNASSIGNED_ACTION`
- * (-1) for the LLM to fill; `validateMapping` flags any that remain.
+ * (-1) for the LLM to fill; `validateMapping` flags any that remain. On a
+ * native NI device each entry also overrides the built-in function of its
+ * control, since a skeleton is meant to replace what the control does.
  */
 
 import { getControllerLayout } from "../catalogs/index.js";
@@ -52,6 +54,7 @@ export function generateMappingTemplate(controllerId: string, layer: 1 | 2 | 3 =
       resolution: "Default",
       comment: control.label,
       midiRange: { min: 0, max: 127 },
+      ...(layout.protocol === "native" ? { overrideFactoryMap: true } : {}),
     };
   });
 

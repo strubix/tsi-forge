@@ -94,6 +94,44 @@ describe("MappingJSON schema + bridge (fixture-free)", () => {
     expect(mapping.settings.ledMaxControllerRange.readInt32BE(0)).toBe(0);
     expect(mappingToJson(mapping, sample.midiControl)).not.toHaveProperty("ledRange");
   });
+
+  test("a modifier condition (Modifier #1 == 1) packs into CMAD and round-trips", () => {
+    // action 2331 = Delete Hotcue, gated by Modifier #1 (id 2548) being 1.
+    const gated: MappingEntry = {
+      ...sample,
+      action: 2331,
+      controlType: "Button",
+      interactionMode: "Hold",
+      conditions: [{ id: 2548, value: 1 }],
+    };
+    const { mapping } = jsonToMapping(gated);
+    expect(mapping.settings.conditionOne.id).toBe(2548);
+    expect(mapping.settings.conditionOne.target).toBe(0);
+    expect(mapping.settings.conditionOne.value.readInt32BE(0)).toBe(1);
+    expect(mapping.settings.conditionTwo.id).toBe(0);
+    expect(mappingToJson(mapping, gated.midiControl)).toEqual(gated);
+  });
+
+  test("two conditions preserve order (conditionOne then conditionTwo) and a target", () => {
+    const gated: MappingEntry = {
+      ...sample,
+      conditions: [
+        { id: 2548, value: 1 },
+        { id: 2301, value: 1, target: 2 },
+      ],
+    };
+    const { mapping } = jsonToMapping(gated);
+    expect(mapping.settings.conditionOne.id).toBe(2548);
+    expect(mapping.settings.conditionTwo.id).toBe(2301);
+    expect(mapping.settings.conditionTwo.target).toBe(2);
+    expect(mappingToJson(mapping, gated.midiControl)).toEqual(gated);
+  });
+
+  test("conditions default to empty and are omitted from the projection", () => {
+    const { mapping } = jsonToMapping(sample);
+    expect(mapping.settings.conditionOne.id).toBe(0);
+    expect(mappingToJson(mapping, sample.midiControl)).not.toHaveProperty("conditions");
+  });
 });
 
 if (files.length === 0) {

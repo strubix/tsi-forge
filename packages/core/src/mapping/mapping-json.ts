@@ -56,6 +56,43 @@ export const MappingEntry = z.object({
    * maps). Omitted ⇒ degenerate 0..0 (LED stays dark).
    */
   ledRange: z.object({ min: z.number().int(), max: z.number().int() }).optional(),
+  /**
+   * Modifier/state conditions that gate this mapping (`CMAD.conditionOne/Two`).
+   * Each reads "state `id` must equal `value`": `id` is the modifier action id
+   * (2548-2555 = Modifier #1-8) or another Traktor state id; `value` the required
+   * value; `target` the deck/context (default 0). Up to two are AND-ed together.
+   * Omitted ⇒ unconditional. Order is preserved (first → conditionOne).
+   */
+  conditions: z
+    .array(
+      z.object({
+        id: z.number().int(),
+        value: z.number().int(),
+        target: z.number().int().optional(),
+      }),
+    )
+    .max(2)
+    .optional(),
+  /**
+   * Whether Traktor's "Set to value" UI is active. For a SELECTOR input (e.g. a
+   * hotcue index via `setValueTo`) this MUST be `true`, else Traktor blanks the
+   * value to "---" on import and ignores `setValueTo` (every pad fires the same
+   * hotcue). Defaults to `false`.
+   */
+  hasValueUI: z.boolean().optional(),
+  /**
+   * UI type of the "Set to value" field: "ComboBox" (a discrete selector, e.g.
+   * hotcue number) or "Slider". Hotcue/selector inputs use "ComboBox". Defaults
+   * to "Slider".
+   */
+  valueUIType: z.enum(["ComboBox", "Slider"]).optional(),
+  /**
+   * Native NI devices only (e.g. the X1 MK3): the Controller Manager's override
+   * flag (`CMAD.useFactoryMap`). `true` suppresses Traktor's built-in function on
+   * this control so only this assignment fires; `false` lets both fire. Ignored
+   * by Generic MIDI devices. Defaults to `false`.
+   */
+  overrideFactoryMap: z.boolean().optional(),
 });
 export type MappingEntry = z.infer<typeof MappingEntry>;
 
@@ -97,6 +134,21 @@ function packSetValueTo(value = 0, type: "int" | "float" = "int"): Buffer {
   return int32BE(value);
 }
 
+/** Pack a clean condition into the low-level {id, target, value} frame struct. */
+function packCondition(c?: { id: number; value: number; target?: number | undefined }) {
+  if (!c) return { id: 0, target: 0, value: Buffer.alloc(4) };
+  return { id: c.id, target: c.target ?? 0, value: int32BE(c.value) };
+}
+
+/** Project both condition slots into clean entries, dropping empty ones. */
+function conditionsOf(s: MappingSettings): MappingEntry["conditions"] {
+  const out = [s.conditionOne, s.conditionTwo]
+    .map((c) => ({ id: c.id, target: c.target, value: c.value.readInt32BE(0) }))
+    .filter((c) => c.id !== 0 || c.target !== 0 || c.value !== 0)
+    .map((c) => (c.target !== 0 ? { id: c.id, value: c.value, target: c.target } : { id: c.id, value: c.value }));
+  return out.length ? out : undefined;
+}
+
 // ---------- projection ----------
 
 /** Project a typed mapping (+ its bound MIDI control) into a clean entry. */
@@ -107,6 +159,7 @@ export function mappingToJson(m: Mapping, midiControl: string | null): MappingEn
   const setValueTo = s.setValueTo.readInt32BE(0);
   const ledMin = s.ledMinControllerRange.readInt32BE(0);
   const ledMax = s.ledMaxControllerRange.readInt32BE(0);
+  const conditions = conditionsOf(s);
   return {
     action: m.traktorControlId,
     direction: m.type === MappingType.Out ? "out" : "in",
@@ -123,6 +176,10 @@ export function mappingToJson(m: Mapping, midiControl: string | null): MappingEn
     midiRange: { min: s.ledMinMidiRange, max: s.ledMaxMidiRange },
     ...(setValueTo !== 0 ? { setValueTo } : {}),
     ...(ledMin !== 0 || ledMax !== 0 ? { ledRange: { min: ledMin, max: ledMax } } : {}),
+    ...(conditions ? { conditions } : {}),
+    ...(s.hasValueUI ? { hasValueUI: true } : {}),
+    ...(s.valueUIType === ValueUIType.ComboBox ? { valueUIType: "ComboBox" as const } : {}),
+    ...(s.useFactoryMap ? { overrideFactoryMap: true } : {}),
   };
 }
 
@@ -144,12 +201,12 @@ export function jsonToMapping(
     softTakeover: entry.softTakeover,
     rotarySensitivity: entry.rotarySensitivity,
     rotaryAcceleration: 0,
-    hasValueUI: false,
-    valueUIType: ValueUIType.Slider,
+    hasValueUI: entry.hasValueUI ?? false,
+    valueUIType: entry.valueUIType ? valueOf(ValueUIType, entry.valueUIType) : ValueUIType.Slider,
     setValueTo: packSetValueTo(entry.setValueTo, entry.setValueType),
     comment: entry.comment,
-    conditionOne: { id: 0, target: 0, value: Buffer.alloc(4) },
-    conditionTwo: { id: 0, target: 0, value: Buffer.alloc(4) },
+    conditionOne: packCondition(entry.conditions?.[0]),
+    conditionTwo: packCondition(entry.conditions?.[1]),
     ledMinControllerRangeUIType: entry.ledRange ? ValueUIType.ComboBox : ValueUIType.Slider,
     ledMinControllerRange: int32BE(entry.ledRange?.min ?? 0),
     ledMaxControllerRangeUIType: entry.ledRange ? ValueUIType.ComboBox : ValueUIType.Slider,
@@ -160,7 +217,7 @@ export function jsonToMapping(
     ledBlend: false,
     unknownValueUIType: ValueUIType.Slider,
     resolution: valueOf(MappingResolution, entry.resolution),
-    useFactoryMap: false,
+    useFactoryMap: entry.overrideFactoryMap ?? false,
   };
   const hasMidi = entry.midiControl !== null;
   const mapping: Mapping = {
