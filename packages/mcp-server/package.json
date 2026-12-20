@@ -4,7 +4,7 @@
   "description": "MCP server exposing deterministic Traktor .tsi mapping tools (Xone:K3, Traktor Pro 3).",
   "type": "module",
   "license": "MIT",
-  "author": "Lucas Strübi",
+  "author": "Klamath Studio <contact@klamathstudio.com> (https://klamathstudio.com)",
   "homepage": "https://github.com/strubix/tsi-forge/tree/main/packages/mcp-server#readme",
   "repository": {
     "type": "git",

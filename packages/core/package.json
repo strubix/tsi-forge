@@ -4,7 +4,7 @@
   "description": "Deterministic encode/decode of Traktor .tsi controller-mapping files.",
   "type": "module",
   "license": "MIT",
-  "author": "Lucas Strübi",
+  "author": "Klamath Studio <contact@klamathstudio.com> (https://klamathstudio.com)",
   "homepage": "https://github.com/strubix/tsi-forge/tree/main/packages/core#readme",
   "repository": {
     "type": "git",
